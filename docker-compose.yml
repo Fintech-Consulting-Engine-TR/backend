@@ -15,6 +15,35 @@ services:
       timeout: 3s
       retries: 12
     networks: [backend]
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL with host db}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [backend]
+  # Fills the database with demo data when SEED_DEMO_DATA=true; running it again changes nothing.
+  seed:
+    build:
+      context: .
+      target: runtime
+    command: ["sh", "-c", "if [ \"$$SEED_DEMO_DATA\" = true ]; then node scripts/seed.js; else echo 'Demo data is disabled'; fi"]
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL with host db}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_USER_NAME: ${SEED_USER_NAME:-}
+      SEED_USER_EMAIL: ${SEED_USER_EMAIL:-}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [backend]
   app:
     build:
       context: .
@@ -26,7 +55,15 @@ services:
       PORT: 3000
       DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL with host db}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (at least 32 characters)}
-      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # The frontend of this Compose project is always allowed; CORS_ORIGINS adds more.
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-3001},http://127.0.0.1:${FRONTEND_PORT:-3001},${CORS_ORIGINS:-}
+      # Used by scripts run with `docker compose run app`.
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_USER_NAME: ${SEED_USER_NAME:-}
+      SEED_USER_EMAIL: ${SEED_USER_EMAIL:-}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-10000}
     ports:
@@ -34,6 +71,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      seed:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -41,7 +80,25 @@ services:
       retries: 3
     stop_grace_period: 15s
     networks: [backend]
+  web:
+    build:
+      context: ${FRONTEND_CONTEXT:-../Frontend Fintech-Engine}
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:${PORT:-3000}/api}
+    init: true
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3001}:3001"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks: [frontend]
 volumes:
   postgres_data:
 networks:
   backend:
+  frontend:
