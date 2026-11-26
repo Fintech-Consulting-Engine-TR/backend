@@ -8,6 +8,19 @@ export const pagination = {
   offset: z.coerce.number().int().min(0).max(2147483647).default(0),
 };
 export const listQuery = z.strictObject(pagination);
+export const pageQuery = {
+  page: z.coerce.number().int().min(1).max(1000000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+};
+
+// One page plus the total number of matching rows, read from the same snapshot.
+export async function findPage(db, model, { where, orderBy, include, page, limit }) {
+  const [items, total] = await db.$transaction([
+    db[model].findMany({ where, orderBy, include, take: limit, skip: (page - 1) * limit }),
+    db[model].count({ where }),
+  ], { isolationLevel: 'RepeatableRead' });
+  return { items, total };
+}
 export const ownership = {
   createdBy: { select: { id: true, email: true } },
   responsibleUser: { select: { id: true, email: true } },

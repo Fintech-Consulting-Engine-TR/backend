@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { createCompany, updateCompany } from '../modules/companies/schemas.js';
+import { createCompany, updateCompany, companyStatuses } from '../modules/companies/schemas.js';
+import { pageParameters, paged, query } from './helpers.js';
 import { createContact, updateContact } from '../modules/contacts/schemas.js';
 
 const ref = name => ({ $ref: `#/components/schemas/${name}` });
@@ -20,6 +21,9 @@ export const crudSchemas = {
   Company: {
     type: 'object', required: [...Object.keys(recordFields), 'name'],
     properties: { ...recordFields, name: { type: 'string' }, industry: { type: 'string', nullable: true }, website: { type: 'string', nullable: true },
+      status: { type: 'string', enum: companyStatuses }, contactsCount: { type: 'integer' },
+      ...Object.fromEntries(['legalName', 'registrationCode', 'size', 'address', 'phone', 'email', 'source', 'note']
+        .map(field => [field, { type: 'string', nullable: true }])),
       custom: { type: 'object', additionalProperties: true, description: 'Custom column values keyed by column id (see /api/v1/custom-columns). In requests: text is a string, number a number, date YYYY-MM-DD, status one of the options; null clears a value; PATCH merges.' } },
   },
   Contact: {
@@ -55,12 +59,26 @@ function operation(summary, name, { status = 200, array = false, parameters = []
     responses: { ...errors, [status]: status === 204 ? { description: 'Deleted; no response body' } : result(name, array) },
   };
 }
+const companyList = {
+  summary: 'List companies with search, filters, sorting and pagination', security: [{ bearerAuth: [] }],
+  parameters: [
+    ...pageParameters,
+    query('search', { type: 'string', maxLength: 255 }, 'Case-insensitive name substring'),
+    query('sort_by', { type: 'string', enum: ['name', 'created_at', 'responsible'], default: 'created_at' }),
+    query('order', { type: 'string', enum: ['asc', 'desc'], default: 'asc' }),
+    query('status', { type: 'string' }, `One or several, comma-separated: ${companyStatuses.join(', ')}`),
+    query('responsible_id', { type: 'string' }, 'User id, or "none" for companies without a responsible user'),
+    query('created_from', { type: 'string', format: 'date' }, 'Inclusive, UTC'),
+    query('created_to', { type: 'string', format: 'date' }, 'Inclusive, UTC'),
+  ],
+  responses: { ...errors, 200: { description: 'Success', content: { 'application/json': { schema: paged('Company') } } } },
+};
 export const crudPaths = {};
 for (const [plural, name] of [['companies', 'Company'], ['contacts', 'Contact']]) {
   crudPaths[`/api/v1/${plural}`] = {
     post: operation(`Create ${name}; createdById is server-owned`, name, { status: 201, body: `Create${name}` }),
-    get: operation(`List ${plural} in stable creation order; use limit/offset for all pages`, name, {
-      array: true, parameters: [...pagination, ...(name === 'Company' ? [{ name: 'search', in: 'query', schema: { type: 'string', maxLength: 255 }, description: 'Case-insensitive name substring' }] : [])],
+    get: name === 'Company' ? companyList : operation(`List ${plural} in stable creation order; use limit/offset for all pages`, name, {
+      array: true, parameters: pagination,
     }),
   };
   crudPaths[`/api/v1/${plural}/{id}`] = {

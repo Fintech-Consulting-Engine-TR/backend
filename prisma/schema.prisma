@@ -27,6 +27,16 @@ enum CustomColumnType {
   @@map("custom_column_type")
 }
 
+enum CompanyStatus {
+  lead
+  client
+  partner
+  paused
+  lost
+
+  @@map("company_status")
+}
+
 model User {
   id            String   @id @default(uuid()) @db.Uuid
   email         String   @unique
@@ -46,6 +56,15 @@ model Company {
   name              String
   industry          String?
   website           String?
+  status            CompanyStatus @default(lead)
+  legalName         String?  @map("legal_name") @db.VarChar(255)
+  registrationCode  String?  @map("registration_code") @db.VarChar(20)
+  size              String?  @db.VarChar(50)
+  address           String?  @db.VarChar(255)
+  phone             String?  @db.VarChar(50)
+  email             String?  @db.VarChar(254)
+  source            String?  @db.VarChar(100)
+  note              String?  @db.VarChar(5000)
   custom            Json     @default("{}")
   createdById       String?  @db.Uuid
   responsibleUserId String?  @db.Uuid
@@ -56,6 +75,9 @@ model Company {
   contacts          Contact[]
   @@index([createdById])
   @@index([responsibleUserId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([name])
   @@map("companies")
 }
 

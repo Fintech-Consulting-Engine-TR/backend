@@ -62,11 +62,11 @@ test('company CRUD, search, pagination and ownership', { skip: !enabled }, async
   assert.equal(company.createdBy.id, actor.id);
   assert.deepEqual(company.responsibleUser, { id: owner.id, email: owner.email });
   assert.equal((await request(`/companies/${company.id}`)).data.id, company.id);
-  assert.equal((await request(`/companies?search=${name.toUpperCase()}`)).data[0].id, company.id);
-  assert.equal((await request(`/companies?search=${name}&limit=1&offset=1`)).data.length, 0);
+  assert.equal((await request(`/companies?search=${name.toUpperCase()}`)).data.items[0].id, company.id);
+  assert.equal((await request(`/companies?search=${name}&limit=1&page=2`)).data.items.length, 0);
   const special = (await request('/companies', 'POST', { name: `${name}_100%` }, 201)).data;
   await request('/companies', 'POST', { name: `${name}X100extra` }, 201);
-  assert.deepEqual((await request(`/companies?search=${encodeURIComponent(`${name}_100%`)}`)).data.map(row => row.id), [special.id]);
+  assert.deepEqual((await request(`/companies?search=${encodeURIComponent(`${name}_100%`)}`)).data.items.map(row => row.id), [special.id]);
   await request(`/companies/${company.id}`, 'PATCH', { createdById: owner.id }, 422);
   assert.equal((await db.company.findUnique({ where: { id: company.id } })).createdById, actor.id);
   // Simulate a future trusted server-side attribution, not an HTTP-provided identity.
@@ -137,7 +137,7 @@ test('missing relations, invalid requests and author spoofing are rejected', { s
   await request(`/companies/${company.id}`, 'PATCH', {}, 422);
   await request('/companies/not-uuid', 'GET', undefined, 422);
   await request('/companies?limit=101', 'GET', undefined, 422);
-  await request('/companies?offset=-1', 'GET', undefined, 422);
+  await request('/companies?page=0', 'GET', undefined, 422);
   await request('/companies?unknown=1', 'GET', undefined, 422);
   await request(`/companies/${missing}/contacts`, 'GET', undefined, 404);
   const body = { firstName: 'A', lastName: 'B', companyId: company.id };
