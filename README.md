@@ -11,9 +11,9 @@ API: `/api/v1`, документація — `/api/docs/` (JSON: `/api/openapi.j
 Потрібні тільки Git і Docker (з Compose). Обидва репозиторії мають лежати поруч:
 
 ```bash
-git clone https://github.com/Fintech-Consulting-Engine-TR/backend "Fintech-consalting-Engine"
-git clone https://github.com/Fintech-Consulting-Engine-TR/Frontend "Frontend Fintech-Engine"
-cd "Fintech-consalting-Engine"
+git clone https://github.com/Fintech-Consulting-Engine-TR/backend backend
+git clone https://github.com/Fintech-Consulting-Engine-TR/Frontend frontend
+cd backend
 cp .env.example .env
 ```
 
