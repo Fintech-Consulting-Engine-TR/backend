@@ -22,8 +22,8 @@ export async function findPage(db, model, { where, orderBy, include, page, limit
   return { items, total };
 }
 export const ownership = {
-  createdBy: { select: { id: true, email: true } },
-  responsibleUser: { select: { id: true, email: true } },
+  createdBy: { select: { id: true, name: true, email: true } },
+  responsibleUser: { select: { id: true, name: true, email: true } },
 };
 
 // Shared by records now; future comments/tasks can reuse this policy.

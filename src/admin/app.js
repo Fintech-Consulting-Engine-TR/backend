@@ -48,7 +48,7 @@ function renderUsers(users) {
       await showPanel();
     });
     const row = document.createElement('tr');
-    for (const content of [user.email, select, new Date(user.created_at).toLocaleString()]) {
+    for (const content of [user.name ?? '—', user.email, select, new Date(user.created_at).toLocaleString()]) {
       const cell = row.insertCell();
       cell.append(content);
     }

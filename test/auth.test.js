@@ -51,7 +51,7 @@ async function setup(t) {
       headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
       body: body && JSON.stringify(body),
     });
-    return { status: response.status, body: await response.json() };
+    return { status: response.status, body: response.status === 204 ? null : await response.json() };
   };
   const addUser = (email, role, password = 'password123') =>
     prisma.user.create({ data: { email, role, password_hash: hashPassword(password) } });
@@ -110,16 +110,16 @@ test('admin creates users with roles and changes roles', async t => {
   await addUser('admin@example.com', 'admin');
   const { token } = (await login('admin@example.com')).body.data;
 
-  const created = await call('/users', { method: 'POST', token, body: { email: 'New@Example.com', password: 'password123' } });
+  const created = await call('/users', { method: 'POST', token, body: { name: 'New', email: 'New@Example.com', password: 'password123' } });
   assert.equal(created.status, 201);
   assert.equal(created.body.data.email, 'new@example.com');
   assert.equal(created.body.data.role, 'user');
   assert.ok(!JSON.stringify(created.body).includes('password'));
   assert.equal((await login('new@example.com')).status, 200);
 
-  assert.equal((await call('/users', { method: 'POST', token, body: { email: 'new@example.com', password: 'password123' } })).status, 409);
-  assert.equal((await call('/users', { method: 'POST', token, body: { email: 'x@example.com', password: 'short' } })).status, 422);
-  assert.equal((await call('/users', { method: 'POST', token, body: { email: 'x@example.com', password: 'password123', role: 'boss' } })).status, 422);
+  assert.equal((await call('/users', { method: 'POST', token, body: { name: 'New', email: 'new@example.com', password: 'password123' } })).status, 409);
+  assert.equal((await call('/users', { method: 'POST', token, body: { name: 'X', email: 'x@example.com', password: 'short' } })).status, 422);
+  assert.equal((await call('/users', { method: 'POST', token, body: { name: 'X', email: 'x@example.com', password: 'password123', role: 'boss' } })).status, 422);
 
   const list = await call('/users', { token });
   assert.equal(list.body.data.length, 2);
@@ -155,4 +155,40 @@ test('admin panel is served as static files', async t => {
 
 test('legacy accounts without valid password hashes fail closed', () => {
   for (const stored of ['', null, 'broken', 'aa:bb']) assert.equal(verifyPassword('password123', stored), false);
+});
+
+test('/me returns the profile and a changed password replaces the old one', async t => {
+  const { call, addUser, login } = await setup(t);
+  await addUser('user@example.com', 'user');
+  const { token } = (await login('user@example.com')).body.data;
+  const me = (await call('/me', { token })).body.data;
+  assert.deepEqual(Object.keys(me).sort(), ['email', 'id', 'name', 'role']);
+  assert.equal((await call('/me')).status, 401);
+  const change = (currentPassword, newPassword) =>
+    call('/me/password', { method: 'PATCH', token, body: { currentPassword, newPassword } });
+  const wrong = await change('wrong-password', 'new-password-1');
+  assert.equal(wrong.status, 422);
+  assert.equal(wrong.body.error.code, 'WRONG_PASSWORD');
+  assert.equal((await change('password123', 'short')).status, 422);
+  assert.equal((await change('password123', 'new-password-1')).status, 204);
+  assert.equal((await login('user@example.com', 'password123')).status, 401);
+  assert.equal((await login('user@example.com', 'new-password-1')).status, 200);
+});
+
+test('only an admin can reset the password of another user', async t => {
+  const { call, addUser, login } = await setup(t);
+  const admin = await addUser('admin@example.com', 'admin');
+  const target = await addUser('user@example.com', 'user');
+  const asAdmin = (await login('admin@example.com')).body.data.token;
+  const asUser = (await login('user@example.com')).body.data.token;
+  const reset = (id, token, password = 'reset-password') =>
+    call(`/users/${id}/password`, { method: 'PUT', token, body: { password } });
+  assert.equal((await reset(admin.id, asUser)).status, 403);
+  assert.equal((await reset(target.id)).status, 401);
+  assert.equal((await reset(admin.id, asAdmin)).status, 409);
+  assert.equal((await reset(randomUUID(), asAdmin)).status, 404);
+  assert.equal((await reset(target.id, asAdmin, 'short')).status, 422);
+  assert.equal((await reset(target.id, asAdmin)).status, 204);
+  assert.equal((await login('user@example.com', 'password123')).status, 401);
+  assert.equal((await login('user@example.com', 'reset-password')).status, 200);
 });

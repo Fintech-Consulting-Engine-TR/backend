@@ -60,7 +60,7 @@ test('company CRUD, search, pagination and ownership', { skip: !enabled }, async
   assert.equal(company.name, name);
   assert.equal(company.createdById, actor.id);
   assert.equal(company.createdBy.id, actor.id);
-  assert.deepEqual(company.responsibleUser, { id: owner.id, email: owner.email });
+  assert.deepEqual(company.responsibleUser, { id: owner.id, name: null, email: owner.email });
   assert.equal((await request(`/companies/${company.id}`)).data.id, company.id);
   assert.equal((await request(`/companies?search=${name.toUpperCase()}`)).data.items[0].id, company.id);
   assert.equal((await request(`/companies?search=${name}&limit=1&page=2`)).data.items.length, 0);

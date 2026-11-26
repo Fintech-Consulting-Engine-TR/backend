@@ -6,7 +6,7 @@ import { createContact, updateContact } from '../modules/contacts/schemas.js';
 const ref = name => ({ $ref: `#/components/schemas/${name}` });
 const uuid = { type: 'string', format: 'uuid' };
 const nullableId = { ...uuid, nullable: true };
-const user = { type: 'object', nullable: true, required: ['id', 'email'], properties: { id: uuid, email: { type: 'string' } } };
+const user = { type: 'object', nullable: true, required: ['id', 'name', 'email'], properties: { id: uuid, name: { type: 'string', nullable: true }, email: { type: 'string' } } };
 const recordFields = {
   id: uuid, createdById: { ...nullableId, readOnly: true, description: 'Server-owned; set from the authenticated user for new records; null for legacy records. Rejected in request bodies.' },
   responsibleUserId: nullableId, createdBy: user, responsibleUser: user,

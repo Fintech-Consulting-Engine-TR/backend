@@ -22,7 +22,12 @@ function companyOrder({ sort_by, order }) {
   const tail = [{ id: 'asc' }];
   if (sort_by === 'name') return [{ name: order }, ...tail];
   if (sort_by === 'responsible') {
-    return [{ responsibleUser: { email: order } }, { name: 'asc' }, ...tail];
+    // Companies without a responsible user (or users without a name) come last by name.
+    return [
+      { responsibleUser: { name: { sort: order, nulls: 'last' } } },
+      { responsibleUser: { email: order } },
+      { name: 'asc' }, ...tail,
+    ];
   }
   return [{ createdAt: order }, ...tail];
 }

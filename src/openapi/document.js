@@ -77,8 +77,8 @@ export const openapi = {
       properties: { email: { type: 'string', format: 'email' }, password: { type: 'string' } },
     },
     NewUser: {
-      type: 'object', required: ['email', 'password'],
-      properties: { email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8 }, role },
+      type: 'object', required: ['name', 'email', 'password'],
+      properties: { name: { type: 'string', maxLength: 100 }, email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8 }, role },
     },
     LoginResult: {
       type: 'object', properties: { data: { type: 'object', properties: { token: { type: 'string' }, user: { type: 'object' } } } },

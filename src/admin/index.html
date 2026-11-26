@@ -29,6 +29,7 @@
 
     <h2>Створити користувача</h2>
     <form id="create-form">
+      <input name="name" placeholder="Ім'я та прізвище" maxlength="100" required>
       <input name="email" type="email" placeholder="Email" required>
       <input name="password" type="password" placeholder="Пароль (мін. 8)" minlength="8" required>
       <select name="role">
@@ -40,7 +41,7 @@
 
     <h2>Користувачі</h2>
     <table>
-      <thead><tr><th>Email</th><th>Роль</th><th>Створено</th></tr></thead>
+      <thead><tr><th>Ім'я</th><th>Email</th><th>Роль</th><th>Створено</th></tr></thead>
       <tbody id="users"></tbody>
     </table>
   </div>

@@ -20,7 +20,7 @@ export function authenticate({ prisma, config }) {
       }
       const user = await prisma.user.findUnique({ where: { id: payload.sub } });
       if (!user) throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired token');
-      req.user = { id: user.id, email: user.email, role: user.role };
+      req.user = { id: user.id, name: user.name ?? null, email: user.email, role: user.role };
       next();
     } catch (error) {
       next(error);

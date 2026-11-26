@@ -8,8 +8,9 @@ const enabled = process.env.RUN_DB_TESTS === '1';
 test('company list combines search, filters, sorting and pagination with a correct total', { skip: !enabled }, async t => {
   const { call, db, admin, addUser } = await crmFixture(t);
   const tag = randomUUID().slice(0, 8);
-  const anna = await addUser('user', { email: `anna-${tag}@example.invalid` });
-  const boris = await addUser('user', { email: `boris-${tag}@example.invalid` });
+  // Emails sort the opposite way to names, so only sorting by name passes.
+  const anna = await addUser('user', { name: 'Anna', email: `z-${tag}@example.invalid` });
+  const boris = await addUser('user', { name: 'Boris', email: `a-${tag}@example.invalid` });
   const rows = [
     ['C', 'client', boris.id, '2026-01-10T00:00:00.000Z'],
     ['A', 'lead', anna.id, '2026-02-10T23:59:59.000Z'],
@@ -31,7 +32,7 @@ test('company list combines search, filters, sorting and pagination with a corre
   assert.equal((await list('sort_by=name')).letters, 'ABCD');
   assert.equal((await list('sort_by=name&order=desc')).letters, 'DCBA');
   assert.equal((await list('sort_by=responsible')).letters, 'ABCD');
-  assert.equal((await list('sort_by=responsible&order=desc')).letters, 'DCAB');
+  assert.equal((await list('sort_by=responsible&order=desc')).letters, 'CABD');
   const page = await list('sort_by=name&limit=3&page=2');
   assert.deepEqual([page.letters, page.total], ['D', 4]);
   assert.deepEqual([(await list('page=9')).letters, (await list('page=9')).total], ['', 4]);
