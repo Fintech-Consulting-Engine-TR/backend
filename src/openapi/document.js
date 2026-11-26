@@ -1,4 +1,5 @@
 import { crudPaths, crudSchemas } from './crud.js';
+import { crmPaths, crmSchemas } from './crm.js';
 const errorResponse = description => ({
   description,
   content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
@@ -101,8 +102,8 @@ export const openapi = {
   } },
 };
 
-Object.assign(openapi.paths, crudPaths);
-Object.assign(openapi.components.schemas, crudSchemas);
+Object.assign(openapi.paths, crudPaths, crmPaths);
+Object.assign(openapi.components.schemas, crudSchemas, crmSchemas);
 openapi.components.schemas.Error.properties.error.properties.details = {
   type: 'array', items: {
     type: 'object', required: ['in', 'path', 'message'], properties: {

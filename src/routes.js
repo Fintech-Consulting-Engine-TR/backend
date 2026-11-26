@@ -1,5 +1,6 @@
 import { authenticate } from './modules/auth/middleware.js';
 import { createCompanyRouter } from './modules/companies/routes.js';
+import { createCustomColumnRouter } from './modules/custom-columns/routes.js';
 import { createContactRouter } from './modules/contacts/routes.js';
 import { createContactController } from './modules/contacts/controller.js';
 import { createContactService } from './modules/contacts/service.js';
@@ -15,13 +16,15 @@ export function createApiRouter(modules = [], db, config) {
   router.use('/docs', swaggerUi.serve, swaggerUi.setup(null, { swaggerOptions: { url: '/api/openapi.json' } }));
   const contacts = createContactController(createContactService(db));
   // HTTP-only mode preserves health/docs but cannot serve persisted resources.
-  router.use(['/v1/companies', '/v1/contacts'], (req, res, next) => {
+  const protectedPaths = ['/v1/companies', '/v1/contacts', '/v1/custom-columns'];
+  router.use(protectedPaths, (req, res, next) => {
     if (!db) return next(new Error('Database is not configured'));
     next();
   });
-  router.use(['/v1/companies', '/v1/contacts'], authenticate({ prisma: db, config }));
+  router.use(protectedPaths, authenticate({ prisma: db, config }));
   router.use('/v1/companies', createCompanyRouter(db, contacts));
   router.use('/v1/contacts', createContactRouter(contacts));
+  router.use('/v1/custom-columns', createCustomColumnRouter(db));
   for (const { path, router: moduleRouter } of modules) {
     if (typeof path !== 'string' || !path.startsWith('/') || typeof moduleRouter !== 'function') {
       throw new TypeError('A module requires an absolute path and an Express router');
