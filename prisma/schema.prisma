@@ -37,6 +37,15 @@ enum CompanyStatus {
   @@map("company_status")
 }
 
+enum CommunicationType {
+  call
+  email
+  meeting
+  note
+
+  @@map("communication_type")
+}
+
 model User {
   id            String   @id @default(uuid()) @db.Uuid
   email         String   @unique
@@ -49,6 +58,7 @@ model User {
   createdContacts Contact[] @relation("ContactCreator")
   responsibleContacts Contact[] @relation("ContactResponsible")
   customColumns CustomColumnDefinition[]
+  communications Communication[]
   @@map("users")
 }
 
@@ -74,6 +84,7 @@ model Company {
   createdBy         User?    @relation("CompanyCreator", fields: [createdById], references: [id], onDelete: Restrict)
   responsibleUser   User?    @relation("CompanyResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
   contacts          Contact[]
+  communications    Communication[]
   @@index([createdById])
   @@index([responsibleUserId])
   @@index([status])
@@ -100,6 +111,7 @@ model Contact {
   company           Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
   createdBy         User?    @relation("ContactCreator", fields: [createdById], references: [id], onDelete: Restrict)
   responsibleUser   User?    @relation("ContactResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  communications    Communication[]
   @@index([companyId])
   @@index([createdById])
   @@index([responsibleUserId])
@@ -121,4 +133,25 @@ model CustomColumnDefinition {
 
   @@index([entity, position])
   @@map("custom_column_definitions")
+}
+
+// One entry of the interaction history of a company, optionally with a specific contact.
+model Communication {
+  id         String            @id @default(uuid()) @db.Uuid
+  type       CommunicationType
+  text       String            @db.VarChar(10000)
+  occurredAt DateTime          @map("occurred_at") @db.Timestamptz(3)
+  companyId  String            @map("company_id") @db.Uuid
+  contactId  String?           @map("contact_id") @db.Uuid
+  authorId   String            @map("author_id") @db.Uuid
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  company    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contact    Contact?          @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  author     User              @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, occurredAt])
+  @@index([contactId, occurredAt])
+  @@index([authorId])
+  @@map("communications")
 }
