@@ -10,8 +10,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test test/core.test.js test/auth.test.js",
-    "test:coverage": "node --test --experimental-test-coverage test/core.test.js test/auth.test.js",
+    "test": "node --test test/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage test/*.test.js",
     "admin:create": "node scripts/create-admin.js",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",

@@ -47,3 +47,31 @@ test('custom columns: type is immutable and delete cleans company values', { ski
     await db.company.delete({ where: { id: company.id } });
   }
 });
+
+test('company custom values are validated, stored, merged and returned', { skip: !enabled }, async t => {
+  const { call, user } = await crmFixture(t);
+  const column = async (type, extra) => (await call('/custom-columns', { method: 'POST', body: { name: unique(type), type, ...extra }, expect: 201 })).data.id;
+  const text = await column('text');
+  const number = await column('number');
+  const date = await column('date');
+  const status = await column('status', { options: ['A', 'B'] });
+  const custom = { [text]: 'hello', [number]: 12.5, [date]: '2026-11-26', [status]: 'A' };
+
+  const created = await call('/companies', { method: 'POST', as: user, body: { name: unique('Values'), custom }, expect: 201 });
+  assert.deepEqual(created.data.custom, custom);
+  const path = `/companies/${created.data.id}`;
+  const updated = await call(path, { method: 'PATCH', body: { custom: { [number]: 3, [text]: null } }, expect: 200 });
+  assert.deepEqual(updated.data.custom, { [number]: 3, [date]: '2026-11-26', [status]: 'A' });
+
+  for (const bad of [{ [number]: '3' }, { [date]: '2026-13-01' }, { [status]: 'C' }, { [text]: 1 }, { [randomUUID()]: 'x' }, { region: 'UA' }]) {
+    const key = Object.keys(bad)[0];
+    const patch = await call(path, { method: 'PATCH', body: { name: 'Must not change', custom: bad }, expect: 422 });
+    assert.equal(patch.error.details[0].path, `custom.${key}`);
+    await call('/companies', { method: 'POST', body: { name: unique('Bad'), custom: bad }, expect: 422 });
+  }
+  const after = (await call(path, { expect: 200 })).data;
+  assert.equal(after.name, created.data.name);
+  assert.deepEqual(after.custom, updated.data.custom);
+  await call(`/custom-columns/${number}`, { method: 'DELETE', expect: 204 });
+  assert.deepEqual((await call(path)).data.custom, { [date]: '2026-11-26', [status]: 'A' });
+});

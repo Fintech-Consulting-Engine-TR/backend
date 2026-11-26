@@ -204,10 +204,10 @@ test('merged auth protects CRUD, attributes creators and supports real admin man
 test('Vlad fields and legacy full names survive CRUD edits', { skip: !enabled }, async t => {
   const { db, request } = await fixture(t);
   const company = (await request('/companies', 'POST', {
-    name: 'Legacy-compatible', industry: 'Finance', website: 'https://example.invalid', custom: { region: 'UA' },
+    name: 'Legacy-compatible', industry: 'Finance', website: 'https://example.invalid',
   }, 201)).data;
   assert.equal(company.industry, 'Finance');
-  assert.deepEqual(company.custom, { region: 'UA' });
+  assert.deepEqual(company.custom, {});
   const legacy = await db.contact.create({ data: {
     companyId: company.id, full_name: 'Ім’я без надійного поділу', position: 'Director', custom: { imported: true },
   } });

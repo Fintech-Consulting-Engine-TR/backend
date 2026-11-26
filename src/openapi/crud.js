@@ -19,7 +19,8 @@ export const crudSchemas = {
   UpdateContact: { ...toSchema(updateContact), minProperties: 1 },
   Company: {
     type: 'object', required: [...Object.keys(recordFields), 'name'],
-    properties: { ...recordFields, name: { type: 'string' }, industry: { type: 'string', nullable: true }, website: { type: 'string', nullable: true }, custom: { type: 'object', additionalProperties: true } },
+    properties: { ...recordFields, name: { type: 'string' }, industry: { type: 'string', nullable: true }, website: { type: 'string', nullable: true },
+      custom: { type: 'object', additionalProperties: true, description: 'Custom column values keyed by column id (see /api/v1/custom-columns). In requests: text is a string, number a number, date YYYY-MM-DD, status one of the options; null clears a value; PATCH merges.' } },
   },
   Contact: {
     type: 'object', required: [...Object.keys(recordFields), 'firstName', 'lastName', 'email', 'phone', 'companyId', 'company'],
@@ -35,7 +36,7 @@ export const crudSchemas = {
 const errors = Object.fromEntries([
   [400, 'Malformed JSON'], [401, 'Authentication required'], [403, 'Origin denied'], [404, 'Record or company not found'],
   [409, 'Duplicate email or foreign-key conflict; companies with contacts cannot be deleted'],
-  [413, 'Payload too large'], [422, 'Invalid request or responsible user does not exist'], [500, 'Internal server error'],
+  [413, 'Payload too large'], [422, 'Invalid request, invalid custom column value or responsible user does not exist'], [500, 'Internal server error'],
 ].map(([code, description]) => [code, { description, content: { 'application/json': { schema: ref('Error') } } }]));
 const idParameter = { name: 'id', in: 'path', required: true, schema: uuid };
 const pagination = [
