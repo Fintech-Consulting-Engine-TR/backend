@@ -1,7 +1,8 @@
 import { changePassword } from '../modules/me/schemas.js';
 import { createCommunication, updateCommunication, communicationTypes } from '../modules/communications/schemas.js';
+import { createTask, updateTask, taskStatuses } from '../modules/tasks/schemas.js';
 import { createColumn, updateColumn, columnTypes } from '../modules/custom-columns/schemas.js';
-import { idParameter, many, one, operation, pageParameters, paged, toSchema, uuid } from './helpers.js';
+import { idParameter, many, one, operation, pageParameters, paged, query, toSchema, uuid } from './helpers.js';
 
 const dateTime = { type: 'string', format: 'date-time' };
 const person = { type: 'object', properties: { id: uuid, name: { type: 'string', nullable: true }, email: { type: 'string' } } };
@@ -16,7 +17,25 @@ const history = summary => ({
   }),
 });
 
+const taskList = (summary, parameters, errorCodes) => operation(summary, {
+  result: paged('Task'), errorCodes,
+  parameters: [...parameters, ...pageParameters, query('status', { type: 'string', enum: taskStatuses })],
+});
+
 export const crmSchemas = {
+  CreateTask: toSchema(createTask),
+  UpdateTask: { ...toSchema(updateTask), minProperties: 1 },
+  TaskStatusChange: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: taskStatuses } } },
+  Task: {
+    type: 'object', required: ['id', 'title', 'status', 'companyId', 'responsibleUserId', 'createdById'],
+    properties: {
+      id: uuid, title: { type: 'string' }, description: { type: 'string', nullable: true },
+      status: { type: 'string', enum: taskStatuses }, dueDate: { type: 'string', format: 'date', nullable: true },
+      companyId: uuid, company: { type: 'object', properties: { id: uuid, name: { type: 'string' } } },
+      responsibleUserId: uuid, responsibleUser: person, createdById: uuid, createdBy: person,
+      createdAt: dateTime, updatedAt: dateTime,
+    },
+  },
   CreateCommunication: withEventTime(toSchema(createCommunication)),
   UpdateCommunication: { ...withEventTime(toSchema(updateCommunication)), minProperties: 1 },
   Communication: {
@@ -49,6 +68,25 @@ export const crmSchemas = {
 };
 
 export const crmPaths = {
+  '/api/v1/tasks/my': { get: taskList('Tasks where the current user is responsible, by due date', [], [401, 422, 500]) },
+  '/api/v1/companies/{id}/tasks': { get: taskList('Tasks of a company, by due date', [idParameter], [401, 404, 422, 500]) },
+  '/api/v1/tasks': {
+    post: operation('Create a task; the creator is responsible unless another user is given', {
+      status: 201, result: one('Task'), body: 'CreateTask', errorCodes: [401, 404, 422, 500],
+    }),
+  },
+  '/api/v1/tasks/{id}': {
+    get: operation('Get a task', { result: one('Task'), parameters: [idParameter], errorCodes: [401, 404, 422, 500] }),
+    patch: operation('Update a task (the status has its own request)', {
+      result: one('Task'), body: 'UpdateTask', parameters: [idParameter], errorCodes: [401, 404, 422, 500],
+    }),
+    delete: operation('Delete a task', { status: 204, parameters: [idParameter], errorCodes: [401, 404, 422, 500] }),
+  },
+  '/api/v1/tasks/{id}/status': {
+    patch: operation('Change the status of a task', {
+      result: one('Task'), body: 'TaskStatusChange', parameters: [idParameter], errorCodes: [401, 404, 422, 500],
+    }),
+  },
   '/api/v1/companies/{id}/communications': history('Communication history of a company, newest first'),
   '/api/v1/contacts/{id}/communications': history('Communication history with a contact, newest first'),
   '/api/v1/communications': {

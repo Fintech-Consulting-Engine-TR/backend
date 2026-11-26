@@ -46,6 +46,14 @@ enum CommunicationType {
   @@map("communication_type")
 }
 
+enum TaskStatus {
+  todo
+  in_progress
+  done
+
+  @@map("task_status")
+}
+
 model User {
   id            String   @id @default(uuid()) @db.Uuid
   email         String   @unique
@@ -59,6 +67,8 @@ model User {
   responsibleContacts Contact[] @relation("ContactResponsible")
   customColumns CustomColumnDefinition[]
   communications Communication[]
+  createdTasks Task[] @relation("TaskCreator")
+  responsibleTasks Task[] @relation("TaskResponsible")
   @@map("users")
 }
 
@@ -85,6 +95,7 @@ model Company {
   responsibleUser   User?    @relation("CompanyResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
   contacts          Contact[]
   communications    Communication[]
+  tasks             Task[]
   @@index([createdById])
   @@index([responsibleUserId])
   @@index([status])
@@ -154,4 +165,25 @@ model Communication {
   @@index([contactId, occurredAt])
   @@index([authorId])
   @@map("communications")
+}
+
+model Task {
+  id                String     @id @default(uuid()) @db.Uuid
+  title             String     @db.VarChar(255)
+  description       String?    @db.VarChar(10000)
+  status            TaskStatus @default(todo)
+  dueDate           DateTime?  @map("due_date") @db.Date
+  companyId         String     @map("company_id") @db.Uuid
+  responsibleUserId String     @map("responsible_user_id") @db.Uuid
+  createdById       String     @map("created_by") @db.Uuid
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  company           Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  responsibleUser   User       @relation("TaskResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  createdBy         User       @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([responsibleUserId, status])
+  @@index([companyId])
+  @@index([createdById])
+  @@map("tasks")
 }
