@@ -3,6 +3,7 @@ import { createCompanyRouter } from './modules/companies/routes.js';
 import { createCustomColumnRouter } from './modules/custom-columns/routes.js';
 import { createCommunicationRoutes } from './modules/communications/routes.js';
 import { createTaskRoutes } from './modules/tasks/routes.js';
+import { createImportRouter } from './modules/import/routes.js';
 import { createContactRouter } from './modules/contacts/routes.js';
 import { createContactController } from './modules/contacts/controller.js';
 import { createContactService } from './modules/contacts/service.js';
@@ -26,6 +27,7 @@ export function createApiRouter(modules = [], db, config) {
   router.use(protectedPaths, authenticate({ prisma: db, config }));
   router.use('/v1', createCommunicationRoutes(db));
   router.use('/v1', createTaskRoutes(db));
+  router.use('/v1/companies/import', createImportRouter(db));
   router.use('/v1/companies', createCompanyRouter(db, contacts));
   router.use('/v1/contacts', createContactRouter(contacts));
   router.use('/v1/custom-columns', createCustomColumnRouter(db));

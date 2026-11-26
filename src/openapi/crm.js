@@ -23,6 +23,16 @@ const taskList = (summary, parameters, errorCodes) => operation(summary, {
 });
 
 export const crmSchemas = {
+  ImportReport: {
+    type: 'object', required: ['added', 'skipped', 'ignoredColumns', 'skippedRows'],
+    properties: {
+      added: { type: 'integer' }, skipped: { type: 'integer' }, ignoredColumns: { type: 'array', items: { type: 'string' } },
+      skippedRows: { type: 'array', items: { type: 'object', properties: {
+        row: { type: 'integer', description: 'Spreadsheet row number; the header is row 1' },
+        name: { type: 'string', nullable: true }, reason: { type: 'string' },
+      } } },
+    },
+  },
   CreateTask: toSchema(createTask),
   UpdateTask: { ...toSchema(updateTask), minProperties: 1 },
   TaskStatusChange: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: taskStatuses } } },
@@ -68,6 +78,17 @@ export const crmSchemas = {
 };
 
 export const crmPaths = {
+  '/api/v1/companies/import': {
+    post: operation('Import companies from CSV (admin only); duplicates by name are skipped', {
+      result: one('ImportReport'), errorCodes: [401, 403, 413, 422, 500],
+      content: { 'multipart/form-data': { schema: {
+        type: 'object', required: ['file'], properties: {
+          file: { type: 'string', format: 'binary', description: 'UTF-8 CSV up to 2 MB and 5000 rows; ",", ";" or tab' },
+          mapping: { type: 'string', description: 'Optional JSON: {"file column": "base field, column id or column name" | null}' },
+        },
+      } } },
+    }),
+  },
   '/api/v1/tasks/my': { get: taskList('Tasks where the current user is responsible, by due date', [], [401, 422, 500]) },
   '/api/v1/companies/{id}/tasks': { get: taskList('Tasks of a company, by due date', [idParameter], [401, 404, 422, 500]) },
   '/api/v1/tasks': {
