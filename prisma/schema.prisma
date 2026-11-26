@@ -12,6 +12,21 @@ enum Role {
   @@map("role")
 }
 
+enum CustomColumnEntity {
+  company
+
+  @@map("custom_column_entity")
+}
+
+enum CustomColumnType {
+  text
+  number
+  date
+  status
+
+  @@map("custom_column_type")
+}
+
 model User {
   id            String   @id @default(uuid()) @db.Uuid
   email         String   @unique
@@ -22,6 +37,7 @@ model User {
   responsibleCompanies Company[] @relation("CompanyResponsible")
   createdContacts Contact[] @relation("ContactCreator")
   responsibleContacts Contact[] @relation("ContactResponsible")
+  customColumns CustomColumnDefinition[]
   @@map("users")
 }
 
@@ -65,4 +81,21 @@ model Contact {
   @@index([createdById])
   @@index([responsibleUserId])
   @@map("contacts")
+}
+
+// Describes user-defined columns. Values live in Company.custom, keyed by the definition id.
+// A case-insensitive unique index on (entity, lower(name)) is created by the migration.
+model CustomColumnDefinition {
+  id          String             @id @default(uuid()) @db.Uuid
+  entity      CustomColumnEntity @default(company)
+  name        String             @db.VarChar(100)
+  type        CustomColumnType
+  options     Json?
+  position    Int
+  createdById String?            @map("created_by") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy   User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([entity, position])
+  @@map("custom_column_definitions")
 }
